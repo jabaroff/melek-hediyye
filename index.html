@@ -17,6 +17,11 @@ const cover = p => {
   return m.type === 'video' ? `<video class="cover" src="${esc(m.url)}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${esc(m.url)}" alt="${esc(p.name)}" loading="lazy">`;
 };
 const full = (m, p) => m.type === 'video' ? `<video class="full" src="${esc(m.url)}#t=0.1" controls playsinline preload="metadata"></video>` : `<img class="full" src="${esc(m.url)}" alt="${esc(p.name)}">`;
+function gallery(p) {
+  const photos = media(p).filter(m => m.type === 'image'), videos = media(p).filter(m => m.type === 'video');
+  const items = [...photos.slice(0, 2), ...videos, ...photos.slice(2)];
+  return `<div class="gallery${photos.length < 2 ? ' one' : ''}">${items.map(m => full(m, p)).join('')}</div>`;
+}
 function draw() {
   const q = $('q').value.toLocaleLowerCase('az');
   const cats = [...new Set(data.products.map(p => p.category).filter(Boolean))];
@@ -32,7 +37,7 @@ $('grid').onclick = e => {
   const p = data.products.find(x => x.id === card.dataset.id);
   const tel = data.settings.phone.replace(/\D/g, '');
   const text = encodeURIComponent(`Salam, "${p.name}" (${p.price} ₼) ilə maraqlanıram.`);
-  $('dlg').innerHTML = `${media(p).map(m => full(m, p)).join('')}<h2>${esc(p.name)}</h2><p>${esc(p.description)}</p><p class="price">${esc(p.price)} ₼</p><p>${tel ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${text}">WhatsApp-da soruş</a> ` : ''}<button onclick="dlg.close()">Bağla</button></p>`;
+  $('dlg').innerHTML = `${gallery(p)}<h2>${esc(p.name)}</h2><p>${esc(p.description)}</p><p class="price">${esc(p.price)} ₼</p><p>${tel ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${text}">WhatsApp-da soruş</a> ` : ''}<button onclick="dlg.close()">Bağla</button></p>`;
   $('dlg').showModal();
 };
 fetch('/api/data').then(r => r.ok ? r.json() : Promise.reject()).then(d => {
