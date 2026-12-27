@@ -17,11 +17,12 @@ const cover = p => {
   return m.type === 'video' ? `<video class="cover" src="${esc(m.url)}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${esc(m.url)}" alt="${esc(p.name)}" loading="lazy">`;
 };
 const full = (m, p) => m.type === 'video' ? `<video class="full" src="${esc(m.url)}#t=0.1" controls playsinline preload="metadata"></video>` : `<img class="full" src="${esc(m.url)}" alt="${esc(p.name)}">`;
-function gallery(p) {
-  const photos = media(p).filter(m => m.type === 'image'), videos = media(p).filter(m => m.type === 'video');
-  const items = [...photos.slice(0, 2), ...videos, ...photos.slice(2)];
-  return `<div class="gallery${photos.length < 2 ? ' one' : ''}">${items.map(m => full(m, p)).join('')}</div>`;
+function carousel(items, p, label) {
+  if (!items.length) return '';
+  const nav = items.length > 1 ? `<button class="arrow prev" data-step="-1" aria-label="Əvvəlki ${label}">‹</button><button class="arrow next" data-step="1" aria-label="Növbəti ${label}">›</button><p class="count">1 / ${items.length}</p>` : '';
+  return `<div class="carousel"><div class="track">${items.map(m => `<div class="slide">${full(m, p)}</div>`).join('')}</div>${nav}</div>`;
 }
+const gallery = p => carousel(media(p).filter(m => m.type === 'image'), p, 'şəkil') + carousel(media(p).filter(m => m.type === 'video'), p, 'video');
 function draw() {
   const q = $('q').value.toLocaleLowerCase('az');
   const cats = [...new Set(data.products.map(p => p.category).filter(Boolean))];
@@ -30,6 +31,18 @@ function draw() {
   $('grid').innerHTML = items.map(p => `<button class="card" data-id="${esc(p.id)}">${cover(p)}<h3>${esc(p.name)}</h3><span class="price">${esc(p.price)} ₼</span></button>`).join('') || '<p>Hələ məhsul yoxdur.</p>';
 }
 $('cats').onclick = e => { if (e.target.dataset.c !== undefined) { cat = e.target.dataset.c; draw(); } };
+$('dlg').onclick = e => {
+  const step = Number(e.target.dataset.step); if (!step) return;
+  const t = e.target.closest('.carousel').querySelector('.track'), n = t.children.length;
+  const i = (Math.round(t.scrollLeft / t.clientWidth) + step + n) % n;
+  t.scrollTo({ left: i * t.clientWidth, behavior: 'smooth' });
+};
+$('dlg').addEventListener('scroll', e => {
+  const t = e.target; if (!t.classList?.contains('track')) return;
+  const i = Math.round(t.scrollLeft / t.clientWidth), c = t.parentElement.querySelector('.count');
+  if (c) c.textContent = `${i + 1} / ${t.children.length}`;
+  t.querySelectorAll('video').forEach((v, k) => k !== i && v.pause());
+}, true);
 $('dlg').onclose = () => { $('dlg').innerHTML = ''; };
 $('q').oninput = () => data && draw();
 $('grid').onclick = e => {
