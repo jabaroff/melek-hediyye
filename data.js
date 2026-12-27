@@ -18,10 +18,15 @@ export async function GET() {
 }
 
 export async function POST(req) {
-  if (!allowed(req)) return Response.json({ error: 'Parol səhvdir' }, { status: 401 });
+  if (!process.env.ADMIN_PASSWORD) return Response.json({ error: 'Vercel-də ADMIN_PASSWORD yoxdur. Əlavə edib Redeploy edin.' }, { status: 500 });
+  if (!allowed(req)) return Response.json({ error: 'Ad və ya parol səhvdir' }, { status: 401 });
   try {
     const data = await req.json();
-    if (data.check) return Response.json({ ok: true });
+    if (data.check) {
+      try { await put('health/check.txt', 'ok', { access: 'public', allowOverwrite: true }); await versions(); }
+      catch (e) { return Response.json({ error: 'Blob yaddaşı işləmir: ' + e.message }, { status: 500 }); }
+      return Response.json({ ok: true });
+    }
     if (!data.settings || !Array.isArray(data.products)) return Response.json({ error: 'Məlumat səhvdir' }, { status: 400 });
     const before = await read();
     await put(`db/${Date.now()}.json`, JSON.stringify(data), { access: 'public', contentType: 'application/json', addRandomSuffix: true });

@@ -2,7 +2,7 @@
 <html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin panel</title><link rel="stylesheet" href="/style.css"></head><body>
 <main>
 <h1>Admin panel</h1>
-<form id="login"><input id="pw" type="password" placeholder="Parol" required><button>Daxil ol</button></form>
+<form id="login"><input id="user" placeholder="İstifadəçi adı" autocomplete="username" required><input id="pw" type="password" placeholder="Parol" autocomplete="current-password" required><button>Daxil ol</button></form>
 <div id="panel" hidden>
   <p><a href="/" target="_blank">Vitrinə bax</a></p>
   <h2 id="ftitle">Yeni məhsul</h2>
@@ -29,18 +29,18 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let data, pass = '', editing = null, busy = false;
+let data, user = '', pass = '', editing = null, busy = false;
 const say = t => { $('msg').textContent = t; };
 async function api(url, body, type = 'application/json') {
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': type, 'x-password': encodeURIComponent(pass) }, body });
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': type, 'x-user': encodeURIComponent(user), 'x-password': encodeURIComponent(pass) }, body });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'Xəta baş verdi');
+  if (!r.ok) throw new Error(j.error || (r.status === 404 ? 'api qovluğu tapılmadı. GitHub-da api/data.js faylını yoxlayın.' : `Server xətası ${r.status}. Vercel Logs bölməsinə baxın.`));
   return j;
 }
 async function run(fn) {
   if (busy) return; busy = true; say('Gözləyin…');
   try { await fn(); say('Hazırdır'); } catch (e) { say(e.message); }
-  busy = false; setTimeout(() => busy || say(''), 4000);
+  busy = false; setTimeout(() => busy || say(''), 15000);
 }
 async function save(next) { await api('/api/data', JSON.stringify(next)); data = next; draw(); }
 function draw() {
@@ -56,6 +56,7 @@ async function shrink(file) {
 function clearForm() { editing = null; $('ftitle').textContent = 'Yeni məhsul'; }
 $('pf').onreset = clearForm;
 $('login').onsubmit = e => { e.preventDefault(); run(async () => {
+  user = $('user').value;
   pass = $('pw').value;
   await api('/api/data', '{"check":true}');
   const r = await fetch('/api/data'); if (!r.ok) throw new Error('Yaddaş oxunmadı. Blob qoşulub?');
