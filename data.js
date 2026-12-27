@@ -1,0 +1,35 @@
+import { put, list, del } from '@vercel/blob';
+import { allowed } from '../lib/auth.js';
+
+const EMPTY = { settings: { name: 'Mağazam', slogan: 'Vitrinimizə xoş gəlmisiniz', phone: '', address: '' }, products: [] };
+const versions = async () => (await list({ prefix: 'db/' })).blobs.sort((a, b) => b.pathname.localeCompare(a.pathname));
+
+async function read() {
+  const [latest] = await versions();
+  if (!latest) return EMPTY;
+  const res = await fetch(latest.url);
+  if (!res.ok) throw new Error('read failed');
+  return res.json();
+}
+
+export async function GET() {
+  try { return Response.json(await read(), { headers: { 'cache-control': 'no-store' } }); }
+  catch (e) { console.error(e); return Response.json({ error: 'Yaddaş oxunmadı' }, { status: 500 }); }
+}
+
+export async function POST(req) {
+  if (!allowed(req)) return Response.json({ error: 'Parol səhvdir' }, { status: 401 });
+  try {
+    const data = await req.json();
+    if (data.check) return Response.json({ ok: true });
+    if (!data.settings || !Array.isArray(data.products)) return Response.json({ error: 'Məlumat səhvdir' }, { status: 400 });
+    const before = await read();
+    await put(`db/${Date.now()}.json`, JSON.stringify(data), { access: 'public', contentType: 'application/json', addRandomSuffix: true });
+    const old = (await versions()).slice(3).map(b => b.url);
+    const used = new Set(data.products.map(p => p.image));
+    const unused = before.products.map(p => p.image).filter(u => u && !used.has(u));
+    const trash = [...old, ...unused];
+    if (trash.length) await del(trash);
+    return Response.json({ ok: true });
+  } catch (e) { console.error(e); return Response.json({ error: 'Yadda saxlanmadı' }, { status: 500 }); }
+}

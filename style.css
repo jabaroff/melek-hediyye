@@ -1,0 +1,31 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600&family=Noto+Serif+Display:wght@500;700&display=swap');
+:root{--green:#123c3a;--saffron:#eaa640;--mist:#f2f5f3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--green);font:16px/1.55 'Noto Sans',sans-serif}
+h1,h2,h3{font-family:'Noto Serif Display',serif;line-height:1.15;margin:0 0 .4em}
+header{background:var(--green);color:var(--mist);text-align:center;padding:64px 20px 48px;border-bottom:8px solid var(--saffron)}
+header h1{font-size:clamp(2.4rem,8vw,5rem)}
+main{max-width:1100px;margin:auto;padding:32px 16px}
+input,textarea,button,.btn{font:inherit;padding:10px 16px;border:2px solid var(--green);border-radius:8px;background:#fff;color:var(--green)}
+button,.btn{background:var(--saffron);border-color:var(--saffron);font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+.bar button{background:transparent;border-color:var(--green)}
+.bar button.on{background:var(--green);color:var(--mist)}
+#q{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:28px 16px}
+.card{cursor:pointer;background:none;border:0;padding:0;text-align:center;font-weight:400}
+.card img,.noimg{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:999px 999px 6px 6px;background:var(--green)}
+.card h3{font-size:1.15rem;margin:10px 0 2px}
+.price{font-weight:600;background:var(--saffron);padding:2px 12px;border-radius:99px;display:inline-block}
+dialog{border:0;border-radius:14px;padding:20px;width:min(440px,94vw);background:var(--mist);color:var(--green);text-align:center}
+dialog img{max-width:100%;max-height:55vh;border-radius:8px}
+dialog::backdrop{background:#123c3acc}
+footer{background:var(--green);color:var(--mist);text-align:center;padding:28px 16px;margin-top:48px}
+form{display:grid;gap:10px;max-width:520px;margin-bottom:36px}
+.row{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #123c3a33}
+.row img{width:56px;height:70px;object-fit:cover;border-radius:6px}
+.row span{flex:1;min-width:0}
+[hidden]{display:none!important}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:10px 20px;border-radius:8px}
+#msg:empty{display:none}

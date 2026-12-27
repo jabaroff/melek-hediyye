@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vitrin</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><h1 id="name"></h1><p id="slogan"></p></header>
+<main>
+  <div class="bar"><span id="cats" class="bar" style="margin:0"></span><input id="q" type="search" placeholder="Məhsul axtar" aria-label="Məhsul axtar"></div>
+  <div id="grid" class="grid"><p>Yüklənir…</p></div>
+</main>
+<footer id="foot"></footer>
+<dialog id="dlg"></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let data, cat = '';
+const pic = p => p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : '<div class="noimg"></div>';
+function draw() {
+  const q = $('q').value.toLocaleLowerCase('az');
+  const cats = [...new Set(data.products.map(p => p.category).filter(Boolean))];
+  $('cats').innerHTML = cats.length ? ['', ...cats].map(c => `<button data-c="${esc(c)}" class="${c === cat ? 'on' : ''}">${esc(c || 'Hamısı')}</button>`).join('') : '';
+  const items = data.products.filter(p => (!cat || p.category === cat) && p.name.toLocaleLowerCase('az').includes(q));
+  $('grid').innerHTML = items.map(p => `<button class="card" data-id="${esc(p.id)}">${pic(p)}<h3>${esc(p.name)}</h3><span class="price">${esc(p.price)} ₼</span></button>`).join('') || '<p>Hələ məhsul yoxdur.</p>';
+}
+$('cats').onclick = e => { if (e.target.dataset.c !== undefined) { cat = e.target.dataset.c; draw(); } };
+$('q').oninput = () => data && draw();
+$('grid').onclick = e => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const p = data.products.find(x => x.id === card.dataset.id);
+  const tel = data.settings.phone.replace(/\D/g, '');
+  const text = encodeURIComponent(`Salam, "${p.name}" (${p.price} ₼) ilə maraqlanıram.`);
+  $('dlg').innerHTML = `${p.image ? pic(p) : ''}<h2>${esc(p.name)}</h2><p>${esc(p.description)}</p><p class="price">${esc(p.price)} ₼</p><p>${tel ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${text}">WhatsApp-da soruş</a> ` : ''}<button onclick="dlg.close()">Bağla</button></p>`;
+  $('dlg').showModal();
+};
+fetch('/api/data').then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+  data = d; const s = d.settings;
+  document.title = s.name; $('name').textContent = s.name; $('slogan').textContent = s.slogan;
+  $('foot').textContent = [s.address, s.phone].filter(Boolean).join(', ');
+  draw();
+}).catch(() => $('grid').textContent = 'Məhsullar yüklənmədi. Səhifəni yeniləyin.');
+</script></body></html>

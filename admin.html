@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin panel</title><link rel="stylesheet" href="/style.css"></head><body>
+<main>
+<h1>Admin panel</h1>
+<form id="login"><input id="pw" type="password" placeholder="Parol" required><button>Daxil ol</button></form>
+<div id="panel" hidden>
+  <p><a href="/" target="_blank">Vitrinə bax</a></p>
+  <h2 id="ftitle">Yeni məhsul</h2>
+  <form id="pf">
+    <input name="pname" placeholder="Məhsulun adı" required>
+    <input name="price" type="number" step="0.01" min="0" placeholder="Qiymət (₼)" required>
+    <input name="category" placeholder="Kateqoriya (məs: Geyim)">
+    <textarea name="description" placeholder="Təsvir"></textarea>
+    <label>Şəkil <input name="file" type="file" accept="image/*"></label>
+    <button>Yadda saxla</button><button type="reset">Təmizlə</button>
+  </form>
+  <h2>Məhsullar</h2><div id="list"></div>
+  <h2 style="margin-top:36px">Mağaza məlumatları</h2>
+  <form id="sf">
+    <input name="sname" placeholder="Mağazanın adı" required>
+    <input name="slogan" placeholder="Şüar">
+    <input name="phone" placeholder="WhatsApp nömrəsi (994501234567)">
+    <input name="address" placeholder="Ünvan">
+    <button>Yadda saxla</button>
+  </form>
+</div>
+<div id="msg" role="status"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let data, pass = '', editing = null, busy = false;
+const say = t => { $('msg').textContent = t; };
+async function api(url, body, type = 'application/json') {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': type, 'x-password': encodeURIComponent(pass) }, body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Xəta baş verdi');
+  return j;
+}
+async function run(fn) {
+  if (busy) return; busy = true; say('Gözləyin…');
+  try { await fn(); say('Hazırdır'); } catch (e) { say(e.message); }
+  busy = false; setTimeout(() => busy || say(''), 4000);
+}
+async function save(next) { await api('/api/data', JSON.stringify(next)); data = next; draw(); }
+function draw() {
+  $('list').innerHTML = data.products.map(p => `<div class="row">${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}<span><b>${esc(p.name)}</b><br>${esc(p.price)} ₼</span><button data-e="${esc(p.id)}">Dəyiş</button><button data-d="${esc(p.id)}">Sil</button></div>`).join('') || '<p>İlk məhsulunuzu yuxarıdan əlavə edin.</p>';
+}
+async function shrink(file) {
+  const img = await createImageBitmap(file).catch(() => { throw new Error('Bu şəkil formatı açılmadı. JPG və ya PNG seçin.'); });
+  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+  const c = Object.assign(document.createElement('canvas'), { width: img.width * k, height: img.height * k });
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+}
+function clearForm() { editing = null; $('ftitle').textContent = 'Yeni məhsul'; }
+$('pf').onreset = clearForm;
+$('login').onsubmit = e => { e.preventDefault(); run(async () => {
+  pass = $('pw').value;
+  await api('/api/data', '{"check":true}');
+  const r = await fetch('/api/data'); if (!r.ok) throw new Error('Yaddaş oxunmadı. Blob qoşulub?');
+  data = await r.json();
+  const f = $('sf').elements, s = data.settings;
+  f.sname.value = s.name; f.slogan.value = s.slogan; f.phone.value = s.phone; f.address.value = s.address;
+  $('login').hidden = true; $('panel').hidden = false; draw();
+}); };
+$('pf').onsubmit = e => { e.preventDefault(); run(async () => {
+  const f = $('pf').elements;
+  const old = data.products.find(p => p.id === editing);
+  let image = old?.image || '';
+  if (f.file.files[0]) image = (await api('/api/upload', await shrink(f.file.files[0]), 'image/jpeg')).url;
+  const item = { id: old?.id || crypto.randomUUID(), name: f.pname.value.trim(), price: f.price.value, category: f.category.value.trim(), description: f.description.value.trim(), image };
+  await save({ ...data, products: old ? data.products.map(p => p.id === old.id ? item : p) : [item, ...data.products] });
+  $('pf').reset();
+}); };
+$('list').onclick = e => {
+  const { e: edit, d: remove } = e.target.dataset;
+  if (edit) {
+    const p = data.products.find(x => x.id === edit), f = $('pf').elements;
+    $('pf').reset(); editing = edit; $('ftitle').textContent = 'Məhsulu dəyiş';
+    f.pname.value = p.name; f.price.value = p.price; f.category.value = p.category; f.description.value = p.description;
+    $('pf').scrollIntoView();
+  }
+  if (remove && confirm('Bu məhsul silinsin?')) run(() => save({ ...data, products: data.products.filter(p => p.id !== remove) }));
+};
+$('sf').onsubmit = e => { e.preventDefault(); run(() => { const f = $('sf').elements;
+  return save({ ...data, settings: { name: f.sname.value, slogan: f.slogan.value, phone: f.phone.value, address: f.address.value } }); }); };
+</script></body></html>
