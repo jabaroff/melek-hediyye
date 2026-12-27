@@ -11,16 +11,15 @@
     <input name="price" type="number" step="0.01" min="0" placeholder="Qiymət (₼)" required>
     <input name="category" placeholder="Kateqoriya (məs: Geyim)">
     <textarea name="description" placeholder="Təsvir"></textarea>
-    <label>Şəkil <input name="file" type="file" accept="image/*"></label>
+    <div id="thumbs" class="thumbs"></div>
+    <label>Şəkil və video (bir neçəsini seçmək olar) <input name="file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple></label>
     <button>Yadda saxla</button><button type="reset">Təmizlə</button>
   </form>
   <h2>Məhsullar</h2><div id="list"></div>
   <h2 style="margin-top:36px">Mağaza məlumatları</h2>
   <form id="sf">
     <input name="sname" placeholder="Mağazanın adı" required>
-    <input name="slogan" placeholder="Şüar">
     <input name="phone" placeholder="WhatsApp nömrəsi (994501234567)">
-    <input name="address" placeholder="Ünvan">
     <button>Yadda saxla</button>
   </form>
 </div>
@@ -29,7 +28,22 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let data, user = '', pass = '', editing = null, busy = false;
+let data, user = '', pass = '', editing = null, busy = false, kept = [];
+const media = p => p.media || (p.image ? [{ url: p.image, type: 'image' }] : []);
+const thumb = m => m.type === 'video' ? `<video src="${esc(m.url)}#t=0.1" muted preload="metadata"></video>` : `<img src="${esc(m.url)}" alt="">`;
+function drawThumbs() { $('thumbs').innerHTML = kept.map((m, i) => `<div>${thumb(m)}<button type="button" data-i="${i}">Sil</button></div>`).join(''); }
+$('thumbs').onclick = e => { const i = e.target.dataset.i; if (i !== undefined) { kept.splice(i, 1); drawThumbs(); } };
+async function send(file) {
+  if (!file.type.startsWith('video/')) return { url: (await api('/api/upload', await shrink(file), 'image/jpeg')).url, type: 'image' };
+  if (file.size > 100e6) throw new Error('Video 100 MB-dan böyük olmamalıdır');
+  const { upload } = await import('https://esm.sh/@vercel/blob@2.5.0/client');
+  const ext = file.name.split('.').pop().toLowerCase();
+  try {
+    const blob = await upload(`video/product.${ext}`, file, { access: 'public', handleUploadUrl: '/api/video', contentType: file.type, multipart: true,
+      clientPayload: JSON.stringify({ user, pass }), onUploadProgress: p => say(`Video yüklənir: ${Math.round(p.percentage)}%`) });
+    return { url: blob.url, type: 'video' };
+  } catch (e) { throw new Error('Video yüklənmədi. BLOB_READ_WRITE_TOKEN dəyişənini yoxlayın. ' + e.message); }
+}
 const say = t => { $('msg').textContent = t; };
 async function api(url, body, type = 'application/json') {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': type, 'x-user': encodeURIComponent(user), 'x-password': encodeURIComponent(pass) }, body });
@@ -44,7 +58,7 @@ async function run(fn) {
 }
 async function save(next) { await api('/api/data', JSON.stringify(next)); data = next; draw(); }
 function draw() {
-  $('list').innerHTML = data.products.map(p => `<div class="row">${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}<span><b>${esc(p.name)}</b><br>${esc(p.price)} ₼</span><button data-e="${esc(p.id)}">Dəyiş</button><button data-d="${esc(p.id)}">Sil</button></div>`).join('') || '<p>İlk məhsulunuzu yuxarıdan əlavə edin.</p>';
+  $('list').innerHTML = data.products.map(p => `<div class="row">${media(p)[0] ? thumb(media(p)[0]) : ''}<span><b>${esc(p.name)}</b><br>${esc(p.price)} ₼</span><button data-e="${esc(p.id)}">Dəyiş</button><button data-d="${esc(p.id)}">Sil</button></div>`).join('') || '<p>İlk məhsulunuzu yuxarıdan əlavə edin.</p>';
 }
 async function shrink(file) {
   const img = await createImageBitmap(file).catch(() => { throw new Error('Bu şəkil formatı açılmadı. JPG və ya PNG seçin.'); });
@@ -53,7 +67,7 @@ async function shrink(file) {
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
   return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
 }
-function clearForm() { editing = null; $('ftitle').textContent = 'Yeni məhsul'; }
+function clearForm() { editing = null; kept = []; drawThumbs(); $('ftitle').textContent = 'Yeni məhsul'; }
 $('pf').onreset = clearForm;
 $('login').onsubmit = e => { e.preventDefault(); run(async () => {
   user = $('user').value;
@@ -62,15 +76,15 @@ $('login').onsubmit = e => { e.preventDefault(); run(async () => {
   const r = await fetch('/api/data'); if (!r.ok) throw new Error('Yaddaş oxunmadı. Blob qoşulub?');
   data = await r.json();
   const f = $('sf').elements, s = data.settings;
-  f.sname.value = s.name; f.slogan.value = s.slogan; f.phone.value = s.phone; f.address.value = s.address;
+  f.sname.value = s.name; f.phone.value = s.phone;
   $('login').hidden = true; $('panel').hidden = false; draw();
 }); };
 $('pf').onsubmit = e => { e.preventDefault(); run(async () => {
   const f = $('pf').elements;
   const old = data.products.find(p => p.id === editing);
-  let image = old?.image || '';
-  if (f.file.files[0]) image = (await api('/api/upload', await shrink(f.file.files[0]), 'image/jpeg')).url;
-  const item = { id: old?.id || crypto.randomUUID(), name: f.pname.value.trim(), price: f.price.value, category: f.category.value.trim(), description: f.description.value.trim(), image };
+  const added = [];
+  for (const file of f.file.files) added.push(await send(file));
+  const item = { id: old?.id || crypto.randomUUID(), name: f.pname.value.trim(), price: f.price.value, category: f.category.value.trim(), description: f.description.value.trim(), media: [...kept, ...added] };
   await save({ ...data, products: old ? data.products.map(p => p.id === old.id ? item : p) : [item, ...data.products] });
   $('pf').reset();
 }); };
@@ -78,12 +92,12 @@ $('list').onclick = e => {
   const { e: edit, d: remove } = e.target.dataset;
   if (edit) {
     const p = data.products.find(x => x.id === edit), f = $('pf').elements;
-    $('pf').reset(); editing = edit; $('ftitle').textContent = 'Məhsulu dəyiş';
+    $('pf').reset(); editing = edit; kept = [...media(p)]; drawThumbs(); $('ftitle').textContent = 'Məhsulu dəyiş';
     f.pname.value = p.name; f.price.value = p.price; f.category.value = p.category; f.description.value = p.description;
     $('pf').scrollIntoView();
   }
   if (remove && confirm('Bu məhsul silinsin?')) run(() => save({ ...data, products: data.products.filter(p => p.id !== remove) }));
 };
 $('sf').onsubmit = e => { e.preventDefault(); run(() => { const f = $('sf').elements;
-  return save({ ...data, settings: { name: f.sname.value, slogan: f.slogan.value, phone: f.phone.value, address: f.address.value } }); }); };
+  return save({ ...data, settings: { ...data.settings, name: f.sname.value, phone: f.phone.value } }); }); };
 </script></body></html>

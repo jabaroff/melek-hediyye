@@ -31,8 +31,9 @@ export async function POST(req) {
     const before = await read();
     await put(`db/${Date.now()}.json`, JSON.stringify(data), { access: 'public', contentType: 'application/json', addRandomSuffix: true });
     const old = (await versions()).slice(3).map(b => b.url);
-    const used = new Set(data.products.map(p => p.image));
-    const unused = before.products.map(p => p.image).filter(u => u && !used.has(u));
+    const urls = ps => ps.flatMap(p => p.media ? p.media.map(m => m.url) : p.image ? [p.image] : []);
+    const used = new Set(urls(data.products));
+    const unused = urls(before.products).filter(u => !used.has(u));
     const trash = [...old, ...unused];
     if (trash.length) await del(trash);
     return Response.json({ ok: true });
